@@ -19,8 +19,10 @@ namespace RottenNoble.Contents.Feature.Views
 
         public void Render(in FeatureSummary summary)
         {
-            if (titleText) titleText.text = summary.Title;
-            if (countText) countText.text = summary.CountText;
+            if (titleText)
+                titleText.text = summary.Title;
+            if (countText)
+                countText.text = summary.CountText;
         }
     }
 }

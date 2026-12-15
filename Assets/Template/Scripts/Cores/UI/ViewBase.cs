@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using R3;
@@ -27,7 +26,8 @@ namespace RottenNoble.Cores.UI
         protected virtual void Awake()
         {
             var rt = transform as RectTransform;
-            if (rt != null) rt.anchoredPosition = Vector3.zero;
+            if (rt != null)
+                rt.anchoredPosition = Vector3.zero;
         }
 
         protected virtual void OnDestroy()

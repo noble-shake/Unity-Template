@@ -1,7 +1,7 @@
-using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Cysharp.Threading.Tasks;
 using UnityEngine.SceneManagement;
 
 using RottenNoble.Cores.UI;
@@ -52,7 +52,7 @@ namespace RottenNoble.Cores.Scene
             var operation = UnitySceneManager.LoadSceneAsync(sceneName, loadSceneMode);
             operation.allowSceneActivation = false;
 
-            while (!operation.isDone)
+            while (operation.isDone == false)
             {
                 await UniTask.Yield();
                 onProgress?.Invoke(sceneName, operation.progress);

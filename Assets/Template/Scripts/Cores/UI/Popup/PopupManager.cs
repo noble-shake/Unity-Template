@@ -55,7 +55,8 @@ namespace RottenNoble.Cores.UI.Popup
 
         public async UniTask HideAsync<T>(CancellationToken ct = default) where T : ViewBase
         {
-            if (cache.TryGetValue(typeof(T), out var popup) == false) return;
+            if (cache.TryGetValue(typeof(T), out var popup) == false)
+                return;
 
             await popup.HideAsync();
 
@@ -65,7 +66,9 @@ namespace RottenNoble.Cores.UI.Popup
 
         public async UniTask HideTopAsync()
         {
-            if (stack.Count == 0) return;
+            if (stack.Count == 0)
+                return;
+
             var top = stack.Pop();
             await top.HideAsync();
         }

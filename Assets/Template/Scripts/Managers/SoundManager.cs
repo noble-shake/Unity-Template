@@ -1,11 +1,8 @@
-using Cysharp.Threading.Tasks;
-using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
 
 using RottenNoble.Cores.Enum;
 using RottenNoble.Cores.Manager;
-using RottenNoble.Cores.Resource;
 
 namespace RottenNoble.Cores.Sound
 {
@@ -18,12 +15,12 @@ namespace RottenNoble.Cores.Sound
 
         [Inject] private TableDataManager tableDataManager;
 
-        private readonly Dictionary<string, AudioClip> clipCache = new();
-
         private void Awake()
         {
-            if (bgmSource == null) bgmSource = gameObject.AddComponent<AudioSource>();
-            if (sfxSource == null) sfxSource = gameObject.AddComponent<AudioSource>();
+            if (bgmSource == null)
+                bgmSource = gameObject.AddComponent<AudioSource>();
+            if (sfxSource == null)
+                sfxSource = gameObject.AddComponent<AudioSource>();
 
             bgmSource.loop = true;
             bgmSource.playOnAwake = false;
@@ -38,7 +35,9 @@ namespace RottenNoble.Cores.Sound
 
         public void PlayBGM(AudioClip clip)
         {
-            if (bgmSource.clip == clip && bgmSource.isPlaying) return;
+            if (bgmSource.clip == clip && bgmSource.isPlaying)
+                return;
+
             bgmSource.clip = clip;
             bgmSource.Play();
         }
@@ -47,14 +46,18 @@ namespace RottenNoble.Cores.Sound
 
         public void PlaySFX(AudioClip clip)
         {
-            if (clip == null) return;
+            if (clip == null)
+                return;
+
             sfxSource.PlayOneShot(clip);
         }
 
         public void SetVolume(SoundType type, float volume)
         {
-            if (type == SoundType.BGM) bgmSource.volume = volume;
-            else sfxSource.volume = volume;
+            if (type == SoundType.BGM)
+                bgmSource.volume = volume;
+            else
+                sfxSource.volume = volume;
         }
 
         public float GetVolume(SoundType type)

@@ -28,13 +28,15 @@ namespace RottenNoble.Cores.UI
         public void Set(CanvasType type, GameObject uiRoot)
         {
             var safeArea = GetSafeAreaTransformInCanvas(type);
-            if (safeArea) uiRoot.transform.SetParent(safeArea, false);
+            if (safeArea)
+                uiRoot.transform.SetParent(safeArea, false);
         }
 
         public void SetCanvasAsParent(CanvasType type, Transform source)
         {
             var canvas = GetCanvas(type);
-            if (canvas) source.SetParent(canvas.transform, true);
+            if (canvas)
+                source.SetParent(canvas.transform, true);
         }
 
         public T GetView<T>(CanvasType type) where T : ViewBase
@@ -46,18 +48,17 @@ namespace RottenNoble.Cores.UI
         public void ClearCanvas(CanvasType type)
         {
             var safeArea = GetSafeAreaTransformInCanvas(type);
-            if (safeArea == null) return;
-            foreach (Transform child in safeArea) Destroy(child.gameObject);
+            if (safeArea == null)
+                return;
+
+            foreach (Transform child in safeArea)
+                Destroy(child.gameObject);
         }
 
         public void ClearAllCanvas()
         {
             foreach (var set in canvases)
-            {
-                var safeArea = GetSafeAreaTransformInCanvas(set.CanvasType);
-                if (safeArea == null) continue;
-                foreach (Transform child in safeArea) Destroy(child.gameObject);
-            }
+                ClearCanvas(set.CanvasType);
         }
     }
 

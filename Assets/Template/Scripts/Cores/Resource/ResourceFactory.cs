@@ -1,6 +1,6 @@
-using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -34,7 +34,8 @@ namespace RottenNoble.Cores.Resource
         public async UniTask<List<T>> CreateInstancesAsync<T>(ResourceEnum type, List<string> paths, Transform parent = null) where T : UnityEngine.Object
         {
             var instances = await resourceManager.CreateInstancesAsync<T>(type, paths, parent);
-            foreach (var inst in instances) InjectInternal(inst);
+            foreach (var instance in instances)
+                InjectInternal(instance);
             return instances;
         }
 
@@ -48,7 +49,8 @@ namespace RottenNoble.Cores.Resource
         public async UniTask<List<T>> LoadByLabelAsync<T>(ResourceEnum type, string label, Action<string, float> onProgress = null) where T : UnityEngine.Object
         {
             var assets = await resourceManager.LoadByLabelAsync<T>(type, label, onProgress);
-            foreach (var asset in assets) InjectInternal(asset);
+            foreach (var asset in assets)
+                InjectInternal(asset);
             return assets;
         }
 
@@ -57,10 +59,14 @@ namespace RottenNoble.Cores.Resource
 
         private void InjectInternal(UnityEngine.Object obj, IObjectResolver injectionResolver = null)
         {
-            if (obj == null) return;
+            if (obj == null)
+                return;
+
             var resolverToUse = injectionResolver ?? resolver;
-            if (obj is GameObject go) resolverToUse.InjectGameObject(go);
-            else if (obj is Component comp) resolverToUse.InjectGameObject(comp.gameObject);
+            if (obj is GameObject go)
+                resolverToUse.InjectGameObject(go);
+            else if (obj is Component comp)
+                resolverToUse.InjectGameObject(comp.gameObject);
         }
     }
 }
