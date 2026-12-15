@@ -11,6 +11,8 @@ namespace RottenNoble.Cores.Resource
     {
         private readonly Dictionary<string, UnityEngine.Object> assetCache = new();
         private readonly Dictionary<string, AsyncOperationHandle> assetHandles = new();
+        // 라벨 로드는 부를 때마다 handle이 새로 생긴다. 주소와 같은 이름의 라벨이 있어도 섞이지 않게 따로 모은다.
+        private readonly List<AsyncOperationHandle> labelHandles = new();
         private readonly Dictionary<int, (UnityEngine.Object instance, Action<UnityEngine.Object> release)> instancesById = new();
 
         public async UniTask<T> LoadAsync<T>(string path, Action<string, float> onProgress = null) where T : UnityEngine.Object
@@ -26,7 +28,17 @@ namespace RottenNoble.Cores.Resource
             }
 
             if (handle.Status != AsyncOperationStatus.Succeeded)
+            {
+                Addressables.Release(handle);
                 throw new Exception($"Addressables Load failed: {path}");
+            }
+
+            // 기다리는 동안 같은 path의 다른 호출이 먼저 끝났으면 이 handle은 남는 것이므로 놓는다.
+            if (assetCache.TryGetValue(path, out var loadedMeanwhile))
+            {
+                Addressables.Release(handle);
+                return loadedMeanwhile as T;
+            }
 
             assetCache[path] = handle.Result;
             assetHandles[path] = handle;
@@ -44,8 +56,7 @@ namespace RottenNoble.Cores.Resource
         public async UniTask<List<T>> LoadByLabelAsync<T>(string label, Action<string, float> onProgress = null) where T : UnityEngine.Object
         {
             var handle = Addressables.LoadAssetsAsync<T>((object)label, null);
-            if (assetHandles.ContainsKey(label) == false)
-                assetHandles[label] = handle;
+            labelHandles.Add(handle);
 
             while (handle.IsDone == false)
             {
@@ -55,8 +66,8 @@ namespace RottenNoble.Cores.Resource
 
             if (handle.Status != AsyncOperationStatus.Succeeded)
             {
+                labelHandles.Remove(handle);
                 Addressables.Release(handle);
-                assetHandles.Remove(label);
                 throw new Exception($"Addressables Label Load failed: {label}");
             }
 
@@ -121,6 +132,14 @@ namespace RottenNoble.Cores.Resource
             }
 
             assetHandles.Clear();
+
+            foreach (var handle in labelHandles)
+            {
+                if (handle.IsValid())
+                    Addressables.Release(handle);
+            }
+
+            labelHandles.Clear();
             assetCache.Clear();
         }
 

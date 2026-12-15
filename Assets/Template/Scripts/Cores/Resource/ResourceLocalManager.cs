@@ -26,7 +26,10 @@ namespace RottenNoble.Cores.Resource
                 await UniTask.Yield();
             }
 
-            refCacheContainer[path] = request.asset;
+            // 못 찾은 결과(null)는 캐시하지 않는다. 캐시하면 에셋을 넣은 뒤에도 계속 null이 돌아온다.
+            if (request.asset != null)
+                refCacheContainer[path] = request.asset;
+
             return request.asset as T;
         }
 

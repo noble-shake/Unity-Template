@@ -142,6 +142,7 @@ namespace RottenNoble.Cores.UI.Navigation
             {
                 var entry = navigationStack.Pop();
                 entry.View.HideImmediate();
+                entry.OnHide?.Invoke();
                 RemoveFromHiddenCache(entry.View.GetType());
             }
 
