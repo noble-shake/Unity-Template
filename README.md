@@ -65,5 +65,17 @@ Assets/
 **브랜치**(`unity/6000.3` 등)로 나눈다. 같은 골격을 폴더로 복제하면 `.meta` GUID가 중복되고
 유지보수가 갈래 수만큼 늘어난다.
 
-**현재는 6.4(6000.4.0b11) 그대로 둔다.** Unity **6.7 LTS**와 **7.0 LTS**가 나오면 그때 버전별
-브랜치로 나누어 구성할 예정이다.
+**이 브랜치(`unity/6000.7`)는 Unity 6.7 LTS(6000.7.0f1, 2026-12-09 출시)용이다.** `main`은 6.4(6000.4.0b11)이고 6.4는 LTS가 아니다.
+새 프로젝트를 LTS로 시작하려면 이 브랜치에서 만든다. Unity **7.0 LTS**가 나오면 같은 방식으로 브랜치를 더한다.
+
+> **아직 6.7 에디터에서 열어 확인하지 않았다 (2026-12-15).** 이 브랜치는 `main`에서 `ProjectSettings/ProjectVersion.txt`의
+> 에디터 버전만 바꾼 상태다. 패키지 버전과 프로젝트 설정은 6.4 그대로다. 6.7 에디터로 처음 열 때 아래를 하고, 끝나면 이 안내를 지운다.
+
+| 처음 열 때 할 일 | 내용 |
+|---|---|
+| 코어 패키지 | URP·uGUI·Input System·Timeline·Test Framework는 에디터가 자기 버전에 맞게 올린다(6.7 문서 기준 URP 17.7, uGUI 2.7, Test Framework 1.9). 올라간 `Packages/manifest.json`·`packages-lock.json`을 커밋한다 |
+| Addressables | 지금 2.9.1이다. 6.7 문서의 출시 패키지 목록은 5.0이다. 주 버전이 올라가므로 `Cores/Resource`의 Addressables 호출이 컴파일되는지 본다 |
+| 깃 주소 패키지 | UniTask·R3·VContainer·MessagePipe·NuGetForUnity가 6.7에서 컴파일되는지 본다 |
+| URP 설정 | 렌더 파이프라인 에셋·렌더러가 변환을 요구하면 받아들이고 커밋한다. 6.7은 URP에 Migration Wizard가 있고, Enlighten 실시간 GI가 지원 중단 예정이다 |
+| 프로젝트 설정 | 에디터가 고친 `ProjectSettings/*`를 커밋한다. `ProjectVersion.txt`의 리비전 줄도 에디터가 채운다 |
+| 확인 | 컴파일 오류 0, `Bootstrapper.unity` 재생, EditMode 테스트 통과 |
