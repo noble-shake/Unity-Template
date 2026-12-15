@@ -81,6 +81,7 @@ namespace RottenNoble.Cores.UI.Navigation
                 entry = new CachedEntry
                 {
                     View     = view,
+                    ResourceType = resourceType,
                     OnReveal = onReveal,
                     OnHide   = onHide,
                 };
@@ -127,6 +128,7 @@ namespace RottenNoble.Cores.UI.Navigation
             current.OnHide?.Invoke();
 
             RemoveFromHiddenCache(current.View.GetType());
+            ReleaseIfUnused(current);
 
             if (navigationStack.Count > 0)
             {
@@ -144,6 +146,7 @@ namespace RottenNoble.Cores.UI.Navigation
                 entry.View.HideImmediate();
                 entry.OnHide?.Invoke();
                 RemoveFromHiddenCache(entry.View.GetType());
+                ReleaseIfUnused(entry);
             }
 
             if (navigationStack.Count > 0)
@@ -167,6 +170,7 @@ namespace RottenNoble.Cores.UI.Navigation
                 entry.View.HideImmediate();
                 entry.OnHide?.Invoke();
                 RemoveFromHiddenCache(entry.View.GetType());
+                ReleaseIfUnused(entry);
             }
 
             // 스택에 대상 뷰가 있으면 표시
@@ -189,6 +193,7 @@ namespace RottenNoble.Cores.UI.Navigation
                 current.Value.View.HideImmediate();
                 current.Value.OnHide?.Invoke();
                 hiddenCache.Remove(current);
+                ReleaseIfUnused(current.Value);
                 current = prev;
             }
 
@@ -247,6 +252,17 @@ namespace RottenNoble.Cores.UI.Navigation
             hiddenCache.AddLast(current);
         }
 
+        // 닫은 뷰를 파괴한다. 같은 뷰가 스택 아래에 아직 있으면(같은 화면을 다시 Push한 경우) 남긴다.
+        private void ReleaseIfUnused(CachedEntry entry)
+        {
+            if (navigationStack.Contains(entry))
+                return;
+
+            hiddenCache.Remove(entry);
+            if (entry.View != null)
+                resourceFactory.DeleteInstance(entry.ResourceType, entry.View.gameObject);
+        }
+
         private static async UniTask RevealAsync(CachedEntry entry)
         {
             await entry.View.ShowAsync();
@@ -278,6 +294,7 @@ namespace RottenNoble.Cores.UI.Navigation
         private class CachedEntry
         {
             public ViewBase View;
+            public ResourceEnum ResourceType;
             public Action OnReveal;
             public Action OnHide;
         }
