@@ -9,7 +9,7 @@ namespace RottenNoble.Cores.Resource
     public class ResourceLocalManager : IResourceManager
     {
         private readonly Dictionary<string, UnityEngine.Object> refCacheContainer = new();
-        private readonly Dictionary<int, UnityEngine.Object> createdInstancesById = new();
+        private readonly Dictionary<EntityId, UnityEngine.Object> createdInstancesById = new();
 
         public async UniTask<T> LoadAsync<T>(string path, Action<string, float> onProgress = null) where T : UnityEngine.Object
         {
@@ -53,7 +53,7 @@ namespace RottenNoble.Cores.Resource
         {
             var asset = await LoadAsync<T>(path);
             var instance = UnityEngine.Object.Instantiate(asset, parent);
-            createdInstancesById[instance.GetInstanceID()] = instance;
+            createdInstancesById[instance.GetEntityId()] = instance;
             return instance;
         }
 
@@ -70,7 +70,7 @@ namespace RottenNoble.Cores.Resource
             if (instanceObject == null)
                 return;
 
-            int id = instanceObject.GetInstanceID();
+            EntityId id = instanceObject.GetEntityId();
             if (createdInstancesById.TryGetValue(id, out var obj))
             {
                 UnityEngine.Object.Destroy(obj);
