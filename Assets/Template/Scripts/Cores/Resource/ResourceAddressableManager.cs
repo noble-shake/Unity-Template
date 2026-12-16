@@ -1,6 +1,6 @@
-using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -11,6 +11,8 @@ namespace RottenNoble.Cores.Resource
     {
         private readonly Dictionary<string, UnityEngine.Object> assetCache = new();
         private readonly Dictionary<string, AsyncOperationHandle> assetHandles = new();
+        // 라벨 로드는 부를 때마다 handle이 새로 생긴다. 주소와 같은 이름의 라벨이 있어도 섞이지 않게 따로 모은다.
+        private readonly List<AsyncOperationHandle> labelHandles = new();
         private readonly Dictionary<int, (UnityEngine.Object instance, Action<UnityEngine.Object> release)> instancesById = new();
 
         public async UniTask<T> LoadAsync<T>(string path, Action<string, float> onProgress = null) where T : UnityEngine.Object
@@ -19,14 +21,24 @@ namespace RottenNoble.Cores.Resource
                 return cached as T;
 
             var handle = Addressables.LoadAssetAsync<T>(path);
-            while (!handle.IsDone)
+            while (handle.IsDone == false)
             {
                 onProgress?.Invoke(path, handle.PercentComplete);
                 await UniTask.Yield();
             }
 
             if (handle.Status != AsyncOperationStatus.Succeeded)
+            {
+                Addressables.Release(handle);
                 throw new Exception($"Addressables Load failed: {path}");
+            }
+
+            // 기다리는 동안 같은 path의 다른 호출이 먼저 끝났으면 이 handle은 남는 것이므로 놓는다.
+            if (assetCache.TryGetValue(path, out var loadedMeanwhile))
+            {
+                Addressables.Release(handle);
+                return loadedMeanwhile as T;
+            }
 
             assetCache[path] = handle.Result;
             assetHandles[path] = handle;
@@ -44,10 +56,9 @@ namespace RottenNoble.Cores.Resource
         public async UniTask<List<T>> LoadByLabelAsync<T>(string label, Action<string, float> onProgress = null) where T : UnityEngine.Object
         {
             var handle = Addressables.LoadAssetsAsync<T>((object)label, null);
-            if (assetHandles.ContainsKey(label) == false)
-                assetHandles[label] = handle;
+            labelHandles.Add(handle);
 
-            while (!handle.IsDone)
+            while (handle.IsDone == false)
             {
                 onProgress?.Invoke(label, handle.PercentComplete);
                 await UniTask.Yield();
@@ -55,8 +66,8 @@ namespace RottenNoble.Cores.Resource
 
             if (handle.Status != AsyncOperationStatus.Succeeded)
             {
+                labelHandles.Remove(handle);
                 Addressables.Release(handle);
-                assetHandles.Remove(label);
                 throw new Exception($"Addressables Label Load failed: {label}");
             }
 
@@ -68,20 +79,21 @@ namespace RottenNoble.Cores.Resource
             if (typeof(T) == typeof(GameObject))
             {
                 var h = Addressables.InstantiateAsync(path, parent);
-                while (!h.IsDone) await UniTask.Yield();
+                while (h.IsDone == false)
+                    await UniTask.Yield();
 
                 if (h.Status != AsyncOperationStatus.Succeeded)
                     throw new Exception($"Addressables Instantiate failed: {path}");
 
                 var go = h.Result;
-                go.name = go.name.Replace("(Clone)", "").Trim();
+                go.name = StripCloneSuffix(go.name);
                 RegisterInstance(go, obj => Addressables.ReleaseInstance((GameObject)obj));
                 return go as T;
             }
 
             var asset = await LoadAsync<T>(path);
             var inst = UnityEngine.Object.Instantiate(asset, parent);
-            inst.name = inst.name.Replace("(Clone)", "").Trim();
+            inst.name = StripCloneSuffix(inst.name);
             RegisterInstance(inst, obj => UnityEngine.Object.Destroy(obj));
             return inst;
         }
@@ -96,9 +108,13 @@ namespace RottenNoble.Cores.Resource
 
         public void DeleteInstance(UnityEngine.Object instanceObject)
         {
-            if (instanceObject == null) return;
+            if (instanceObject == null)
+                return;
+
             int id = instanceObject.GetInstanceID();
-            if (instancesById.TryGetValue(id, out var entry) == false) return;
+            if (instancesById.TryGetValue(id, out var entry) == false)
+                return;
+
             entry.release?.Invoke(entry.instance);
             instancesById.Remove(id);
         }
@@ -110,9 +126,20 @@ namespace RottenNoble.Cores.Resource
             instancesById.Clear();
 
             foreach (var handle in assetHandles.Values)
-                if (handle.IsValid()) Addressables.Release(handle);
+            {
+                if (handle.IsValid())
+                    Addressables.Release(handle);
+            }
 
             assetHandles.Clear();
+
+            foreach (var handle in labelHandles)
+            {
+                if (handle.IsValid())
+                    Addressables.Release(handle);
+            }
+
+            labelHandles.Clear();
             assetCache.Clear();
         }
 
@@ -122,5 +149,8 @@ namespace RottenNoble.Cores.Resource
             if (instancesById.ContainsKey(id) == false)
                 instancesById[id] = (obj, release);
         }
+
+        private static string StripCloneSuffix(string instanceName)
+            => instanceName.Replace("(Clone)", "").Trim();
     }
 }

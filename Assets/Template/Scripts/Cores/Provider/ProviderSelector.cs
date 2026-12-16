@@ -43,7 +43,8 @@ namespace RottenNoble.Cores.Provider
             var platform = CurrentPlatform;
 
             var exact = Find(platform, requested);
-            if (exact != null) return exact;
+            if (exact != null)
+                return exact;
 
             if (requested != NetworkMode.Offline)
             {

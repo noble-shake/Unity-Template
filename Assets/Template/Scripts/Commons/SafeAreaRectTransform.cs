@@ -21,29 +21,34 @@ namespace RottenNoble.Cores.UI
         private ScreenOrientation lastOrientation = ScreenOrientation.Unknown;
         private float lastHorizontalPadding = float.MinValue;
 
-        void Awake()
+        private void Awake()
         {
             rectTransform = GetComponent<RectTransform>();
             ApplySafeArea();
         }
 
-        void Update()
+        private void Update()
         {
-            if (RefreshNeeded()) ApplySafeArea();
+            if (RefreshNeeded())
+                ApplySafeArea();
         }
 
         private bool RefreshNeeded()
         {
-            if (lastSafeArea != Screen.safeArea) return true;
-            if (lastScreenSize.x != Screen.width || lastScreenSize.y != Screen.height) return true;
-            if (lastOrientation != Screen.orientation) return true;
-            if (lastHorizontalPadding != horizontalPadding) return true;
-            return false;
+            if (lastSafeArea != Screen.safeArea)
+                return true;
+            if (lastScreenSize.x != Screen.width || lastScreenSize.y != Screen.height)
+                return true;
+            if (lastOrientation != Screen.orientation)
+                return true;
+
+            return lastHorizontalPadding != horizontalPadding;
         }
 
         public void ApplySafeArea()
         {
-            if (rectTransform == null) rectTransform = GetComponent<RectTransform>();
+            if (rectTransform == null)
+                rectTransform = GetComponent<RectTransform>();
 
 #if UNITY_EDITOR
             Rect safeArea = useSimulatedSafeArea ? simulatedSafeArea : Screen.safeArea;
@@ -52,7 +57,8 @@ namespace RottenNoble.Cores.UI
 #endif
             float screenW = Screen.width;
             float screenH = Screen.height;
-            if (screenW == 0 || screenH == 0) return;
+            if (screenW == 0 || screenH == 0)
+                return;
 
             lastSafeArea = Screen.safeArea;
             lastScreenSize.x = Screen.width;
@@ -62,8 +68,10 @@ namespace RottenNoble.Cores.UI
 
             Vector2 anchorMin = safeArea.position;
             Vector2 anchorMax = safeArea.position + safeArea.size;
-            anchorMin.x /= screenW; anchorMin.y /= screenH;
-            anchorMax.x /= screenW; anchorMax.y /= screenH;
+            anchorMin.x /= screenW;
+            anchorMin.y /= screenH;
+            anchorMax.x /= screenW;
+            anchorMax.y /= screenH;
 
             rectTransform.anchorMin = anchorMin;
             rectTransform.anchorMax = anchorMax;

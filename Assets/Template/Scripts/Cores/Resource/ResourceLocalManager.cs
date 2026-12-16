@@ -1,7 +1,7 @@
-using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace RottenNoble.Cores.Resource
@@ -20,20 +20,24 @@ namespace RottenNoble.Cores.Resource
             }
 
             var request = Resources.LoadAsync<T>(path);
-            while (!request.isDone)
+            while (request.isDone == false)
             {
                 onProgress?.Invoke(path, request.progress);
                 await UniTask.Yield();
             }
 
-            refCacheContainer[path] = request.asset;
+            // 못 찾은 결과(null)는 캐시하지 않는다. 캐시하면 에셋을 넣은 뒤에도 계속 null이 돌아온다.
+            if (request.asset != null)
+                refCacheContainer[path] = request.asset;
+
             return request.asset as T;
         }
 
         public async UniTask<List<T>> LoadsAsync<T>(List<string> paths, Action<string, float> onProgress = null) where T : UnityEngine.Object
         {
             var results = new List<T>();
-            foreach (var p in paths) results.Add(await LoadAsync<T>(p, onProgress));
+            foreach (var path in paths)
+                results.Add(await LoadAsync<T>(path, onProgress));
             return results;
         }
 
@@ -56,13 +60,16 @@ namespace RottenNoble.Cores.Resource
         public async UniTask<List<T>> CreateInstancesAsync<T>(List<string> paths, Transform parent) where T : UnityEngine.Object
         {
             var results = new List<T>();
-            foreach (var p in paths) results.Add(await CreateInstanceAsync<T>(p, parent));
+            foreach (var path in paths)
+                results.Add(await CreateInstanceAsync<T>(path, parent));
             return results;
         }
 
         public void DeleteInstance(UnityEngine.Object instanceObject)
         {
-            if (instanceObject == null) return;
+            if (instanceObject == null)
+                return;
+
             int id = instanceObject.GetInstanceID();
             if (createdInstancesById.TryGetValue(id, out var obj))
             {

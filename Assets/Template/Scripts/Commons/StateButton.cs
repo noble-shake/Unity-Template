@@ -117,17 +117,6 @@ namespace RottenNoble.Cores.UI
 
         #endregion
 
-        private void ResolveTargetReferences()
-        {
-            targetButton ??= GetComponent<Button>();
-
-            if (targetButton == null || bgImage != null)
-                return;
-
-            bgImage = targetButton.targetGraphic as Image;
-            bgImage ??= GetComponent<Image>();
-        }
-
         #region [ Public Methods ]
 
         public virtual Observable<Unit> GetClickObserver()
@@ -197,6 +186,17 @@ namespace RottenNoble.Cores.UI
 
         #endregion
 
+        private void ResolveTargetReferences()
+        {
+            targetButton ??= GetComponent<Button>();
+
+            if (targetButton == null || bgImage != null)
+                return;
+
+            bgImage = targetButton.targetGraphic as Image;
+            bgImage ??= GetComponent<Image>();
+        }
+
         private void CacheNormalSprite()
         {
             if (normalSprite == null && bgImage != null)
@@ -236,27 +236,12 @@ namespace RottenNoble.Cores.UI
                 return;
             }
 
-            if (selectionInitialized)
+            // 우선순위: 비활성 > 선택됨 > 호버 > (선택 상태를 쓰는 버튼의) 선택 안 됨 > 기본.
+            if (selectionInitialized && selected.CurrentValue)
             {
-                if (selected.CurrentValue)
-                {
-                    backgroundColor = bgSelected;
-                    borderColor = borderSelected;
-                    textColor = textSelected;
-                    return;
-                }
-
-                if (hovered.CurrentValue)
-                {
-                    backgroundColor = bgHover;
-                    borderColor = borderHover;
-                    textColor = textHover;
-                    return;
-                }
-
-                backgroundColor = bgUnSelected;
-                borderColor = borderUnSelected;
-                textColor = textUnSelected;
+                backgroundColor = bgSelected;
+                borderColor = borderSelected;
+                textColor = textSelected;
                 return;
             }
 
@@ -265,6 +250,14 @@ namespace RottenNoble.Cores.UI
                 backgroundColor = bgHover;
                 borderColor = borderHover;
                 textColor = textHover;
+                return;
+            }
+
+            if (selectionInitialized)
+            {
+                backgroundColor = bgUnSelected;
+                borderColor = borderUnSelected;
+                textColor = textUnSelected;
                 return;
             }
 

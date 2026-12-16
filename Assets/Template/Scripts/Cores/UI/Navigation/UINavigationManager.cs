@@ -42,22 +42,7 @@ namespace RottenNoble.Cores.UI.Navigation
             where TViewModel : ViewModelBase<TView, TModel>
             where TModel     : ModelBase
         {
-            // 현재 뷰를 HiddenCache 맨 뒤에 보관
-            // 스택 상단이 null이면 씬 전환으로 파괴된 것 → 스택 전체 초기화
-            if (navigationStack.Count > 0)
-            {
-                if (navigationStack.Peek().View == null)
-                {
-                    navigationStack.Clear();
-                    hiddenCache.Clear();
-                }
-                else
-                {
-                    var current = navigationStack.Peek();
-                    current.View.HideImmediate();
-                    hiddenCache.AddLast(current);
-                }
-            }
+            StashCurrentView();
 
             // HiddenCache에서 같은 타입 찾으면 복원, 없으면 새로 로드
             var cachedNode = FindInHiddenCache(typeof(TView));
@@ -96,14 +81,14 @@ namespace RottenNoble.Cores.UI.Navigation
                 entry = new CachedEntry
                 {
                     View     = view,
+                    ResourceType = resourceType,
                     OnReveal = onReveal,
                     OnHide   = onHide,
                 };
             }
 
             navigationStack.Push(entry);
-            await entry.View.ShowAsync();
-            entry.OnReveal?.Invoke();
+            await RevealAsync(entry);
 
             return viewModel;
         }
@@ -135,20 +120,21 @@ namespace RottenNoble.Cores.UI.Navigation
 
         public async UniTask PopAsync(CancellationToken ct = default)
         {
-            if (navigationStack.Count == 0) return;
+            if (navigationStack.Count == 0)
+                return;
 
             var current = navigationStack.Pop();
             await current.View.HideAsync();
             current.OnHide?.Invoke();
 
             RemoveFromHiddenCache(current.View.GetType());
+            ReleaseIfUnused(current);
 
             if (navigationStack.Count > 0)
             {
                 var previous = navigationStack.Peek();
                 RemoveFromHiddenCache(previous.View.GetType());
-                await previous.View.ShowAsync();
-                previous.OnReveal?.Invoke();
+                await RevealAsync(previous);
             }
         }
 
@@ -158,15 +144,16 @@ namespace RottenNoble.Cores.UI.Navigation
             {
                 var entry = navigationStack.Pop();
                 entry.View.HideImmediate();
+                entry.OnHide?.Invoke();
                 RemoveFromHiddenCache(entry.View.GetType());
+                ReleaseIfUnused(entry);
             }
 
             if (navigationStack.Count > 0)
             {
                 var root = navigationStack.Peek();
                 RemoveFromHiddenCache(root.View.GetType());
-                await root.View.ShowAsync();
-                root.OnReveal?.Invoke();
+                await RevealAsync(root);
             }
         }
 
@@ -183,20 +170,20 @@ namespace RottenNoble.Cores.UI.Navigation
                 entry.View.HideImmediate();
                 entry.OnHide?.Invoke();
                 RemoveFromHiddenCache(entry.View.GetType());
+                ReleaseIfUnused(entry);
             }
 
             // 스택에 대상 뷰가 있으면 표시
             if (navigationStack.Count > 0 && navigationStack.Peek().View.GetType() == targetType)
             {
-                var target = navigationStack.Peek();
-                await target.View.ShowAsync();
-                target.OnReveal?.Invoke();
+                await RevealAsync(navigationStack.Peek());
                 return;
             }
 
             // 스택에 없으면 HiddenCache에서 탐색
             var node = FindInHiddenCache(targetType);
-            if (node == null) return;
+            if (node == null)
+                return;
 
             // Cache에서 대상 뷰 이후에 추가된 것들 제거
             var current = hiddenCache.Last;
@@ -206,6 +193,7 @@ namespace RottenNoble.Cores.UI.Navigation
                 current.Value.View.HideImmediate();
                 current.Value.OnHide?.Invoke();
                 hiddenCache.Remove(current);
+                ReleaseIfUnused(current.Value);
                 current = prev;
             }
 
@@ -213,8 +201,7 @@ namespace RottenNoble.Cores.UI.Navigation
             hiddenCache.Remove(node);
 
             navigationStack.Push(restored);
-            await restored.View.ShowAsync();
-            restored.OnReveal?.Invoke();
+            await RevealAsync(restored);
         }
 
         // ─── Clear ────────────────────────────────────────────────────────────
@@ -235,7 +222,10 @@ namespace RottenNoble.Cores.UI.Navigation
         public TView Get<TView>() where TView : ViewBase
         {
             foreach (var entry in navigationStack)
-                if (entry.View is TView view) return view;
+            {
+                if (entry.View is TView view)
+                    return view;
+            }
 
             var node = FindInHiddenCache(typeof(TView));
             return node?.Value.View as TView;
@@ -243,12 +233,50 @@ namespace RottenNoble.Cores.UI.Navigation
 
         // ─── Internal ─────────────────────────────────────────────────────────
 
+        // 현재 뷰를 HiddenCache 맨 뒤에 보관
+        // 스택 상단이 null이면 씬 전환으로 파괴된 것 → 스택 전체 초기화
+        private void StashCurrentView()
+        {
+            if (navigationStack.Count == 0)
+                return;
+
+            var current = navigationStack.Peek();
+            if (current.View == null)
+            {
+                navigationStack.Clear();
+                hiddenCache.Clear();
+                return;
+            }
+
+            current.View.HideImmediate();
+            hiddenCache.AddLast(current);
+        }
+
+        // 닫은 뷰를 파괴한다. 같은 뷰가 스택 아래에 아직 있으면(같은 화면을 다시 Push한 경우) 남긴다.
+        private void ReleaseIfUnused(CachedEntry entry)
+        {
+            if (navigationStack.Contains(entry))
+                return;
+
+            hiddenCache.Remove(entry);
+            if (entry.View != null)
+                resourceFactory.DeleteInstance(entry.ResourceType, entry.View.gameObject);
+        }
+
+        private static async UniTask RevealAsync(CachedEntry entry)
+        {
+            await entry.View.ShowAsync();
+            entry.OnReveal?.Invoke();
+        }
+
         private LinkedListNode<CachedEntry> FindInHiddenCache(Type type)
         {
             var node = hiddenCache.First;
             while (node != null)
             {
-                if (node.Value.View.GetType() == type) return node;
+                if (node.Value.View.GetType() == type)
+                    return node;
+
                 node = node.Next;
             }
             return null;
@@ -257,7 +285,8 @@ namespace RottenNoble.Cores.UI.Navigation
         private void RemoveFromHiddenCache(Type type)
         {
             var node = FindInHiddenCache(type);
-            if (node != null) hiddenCache.Remove(node);
+            if (node != null)
+                hiddenCache.Remove(node);
         }
 
         // ─── CachedEntry ──────────────────────────────────────────────────────
@@ -265,6 +294,7 @@ namespace RottenNoble.Cores.UI.Navigation
         private class CachedEntry
         {
             public ViewBase View;
+            public ResourceEnum ResourceType;
             public Action OnReveal;
             public Action OnHide;
         }
