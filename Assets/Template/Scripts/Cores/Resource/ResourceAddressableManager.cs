@@ -13,7 +13,7 @@ namespace RottenNoble.Cores.Resource
         private readonly Dictionary<string, AsyncOperationHandle> assetHandles = new();
         // 라벨 로드는 부를 때마다 handle이 새로 생긴다. 주소와 같은 이름의 라벨이 있어도 섞이지 않게 따로 모은다.
         private readonly List<AsyncOperationHandle> labelHandles = new();
-        private readonly Dictionary<int, (UnityEngine.Object instance, Action<UnityEngine.Object> release)> instancesById = new();
+        private readonly Dictionary<EntityId, (UnityEngine.Object instance, Action<UnityEngine.Object> release)> instancesById = new();
 
         public async UniTask<T> LoadAsync<T>(string path, Action<string, float> onProgress = null) where T : UnityEngine.Object
         {
@@ -111,7 +111,7 @@ namespace RottenNoble.Cores.Resource
             if (instanceObject == null)
                 return;
 
-            int id = instanceObject.GetInstanceID();
+            EntityId id = instanceObject.GetEntityId();
             if (instancesById.TryGetValue(id, out var entry) == false)
                 return;
 
@@ -145,7 +145,7 @@ namespace RottenNoble.Cores.Resource
 
         private void RegisterInstance(UnityEngine.Object obj, Action<UnityEngine.Object> release)
         {
-            int id = obj.GetInstanceID();
+            EntityId id = obj.GetEntityId();
             if (instancesById.ContainsKey(id) == false)
                 instancesById[id] = (obj, release);
         }
